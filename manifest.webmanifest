@@ -1,0 +1,9 @@
+{
+  "name": "Idiomas",
+  "short_name": "Idiomas",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#2f6fdf",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
