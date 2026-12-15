@@ -272,7 +272,10 @@ function pal(){mInit();const id=decodeURIComponent(location.hash.split('/').slic
   bindRj();bindStar(w);$('#pl').onclick=()=>speak(w.kana||w.w);$$('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));$('#prc').onclick=()=>startSession([id])}
 
 /* ---------- iPhone: modo «reproducción» desde el primer toque (el botón de silencio no corta la voz) ---------- */
-(()=>{const un=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+(()=>{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||('ontouchend' in document&&/Macintosh/.test(navigator.userAgent));
+  const un=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  /* solo en iPhone/iPad: la primera voz tiene que salir de un toque; se «despierta» con una frase vacía */
+  if(ios)try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
   document.removeEventListener('touchend',un,true);document.removeEventListener('click',un,true)};
   document.addEventListener('touchend',un,true);document.addEventListener('click',un,true)})();
 
