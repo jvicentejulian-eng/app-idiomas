@@ -42,7 +42,7 @@ const META_DIA=30;
 /* ---------- nivel de cada cosa ---------- */
 function nivelDe(it){if(!it)return 'N5';
   if(it.kind==='kanji')return it.nivel||'N5';if(it.kind==='kana')return 'N5';
-  if(it.kind==='frase'){const l=LESS.find(x=>x.id===it.les);return l&&l.nivel==='N4'?'N4':'N5'}
+  if(it.kind==='frase'){if(it.nivel)return it.nivel;const l=LESS.find(x=>x.id===it.les);return l&&l.nivel==='N4'?'N4':'N5'}
   if(it.kind==='pal'){if(it.nivel)return it.nivel;const ks=[...(it.kj||'')].filter(c=>/[一-龯]/.test(c));return ks.every(c=>ITEMS[c]&&nivelDe(ITEMS[c])==='N5')?'N5':'N4'}
   return 'N5'}
 const enNivel=(it,lv)=>lv==='todo'||(lv==='N5'?nivelDe(it)==='N5':true);
@@ -50,14 +50,14 @@ const visto=it=>pr(it.id).s>=1;
 
 /* ---------- Hoy: accesos a los modos ---------- */
 function modHoy(){mInit();const n=Object.keys(ST.fl).filter(id=>ITEMS[id]).length;setTimeout(bindAviso,0);
-  return `${avisoUsuarios()}<div class="mgrid">
+  return `${avisoUsuarios()}${typeof valCard==='function'?valCard():''}<div class="mgrid">
   <a href="#camino"><span class="e">🗺️</span><b>Camino</b><small>Las lecciones paso a paso, con estrellas</small></a>
   <a href="#coche"><span class="e">🚗</span><b>Modo coche</b><small>Escuchar y repetir sin tocar el móvil</small></a>
   <a href="#tacos"><span class="e">🗂️</span><b>Tacos</b><small>${n?n+' en tu repaso':'Tus fallos y tus mazos'}</small></a>
   <a href="#examen"><span class="e">📝</span><b>Examen</b><small>${isJa()?'Simulacro tipo JLPT y patata caliente':'Simulacro y patata caliente'}</small></a></div>`}
 
 /* ---------- enganche con los ejercicios: fallos al Repaso, ★ y tacos ---------- */
-function modResult(it,good,p){mInit();if(!good)ST.fl[it.id]=1;else if(p.s>=lad(it).length)delete ST.fl[it.id]}
+function modResult(it,good,p){mInit();if(typeof vResult==='function')vResult(it);if(!good)ST.fl[it.id]=1;else if(p.s>=lad(it).length)delete ST.fl[it.id]}
 function starHtml(it){mInit();const on=!!ST.fl[it.id];return `<div class="btns" style="margin-top:8px"><button class="star ${on?'on':''}" id="mStar">${on?'★ En Repaso':'☆ A Repaso'}</button><button class="star" id="mTaco">＋ A un taco</button></div><div id="mTacos"></div>`}
 function bindStar(it){const b=$('#mStar');if(!b)return;
   b.onclick=()=>{mInit();if(ST.fl[it.id])delete ST.fl[it.id];else ST.fl[it.id]=1;save();b.classList.toggle('on',!!ST.fl[it.id]);b.textContent=ST.fl[it.id]?'★ En Repaso':'☆ A Repaso'};
@@ -172,7 +172,7 @@ function coche(){mInit();document.body.classList.add('focus');
    ===================================================================== */
 const PART=['は','が','を','に','へ','で','と','も','から','まで','の','や'];
 const NOPART=['この','その','あの','どの','とても','いつも','でも','いいえ','ちょっと','もっと','きっと','ずっと','やっと'];
-const TIPOS={kread:'Lectura de kanji',kwrite:'Escritura (kanji)',vocab:'Vocabulario',vocabr:'Expresión',partic:'Gramática: partícula',orden:'Gramática: orden',oido:'Comprensión oral',frase:'Comprensión'};
+const TIPOS={kread:'Lectura de kanji',kwrite:'Escritura (kanji)',vocab:'Vocabulario',vocabr:'Expresión',partic:'Gramática: partícula',orden:'Gramática: orden',oido:'Comprensión oral',frase:'Comprensión',gram:'Gramática: estructura',pieza:'La pieza que falta',kj:'Kanji en la frase',kn:'Kana en la frase',cual:'¿Cuál es?'};
 const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 /* lecturas «casi iguales», como en el examen: vocal larga, っ, sonoras */
 function casi(k){const out=new Set(),add=s=>{if(s&&s!==k&&!/っっ|んっ|うっ|^っ|っ$/.test(s))out.add(s)};
@@ -195,10 +195,11 @@ function exGen(lv,soloVisto){const all=Object.values(ITEMS),ok=it=>enNivel(it,lv
     orden(){const f=pick(fr.filter(x=>ok(x)&&x.jp.split(' ').length>=3));if(!f)return null;const ch=f.jp.split(' ');const perms=new Set();let n=0;while(perms.size<6&&n++<40){const s=shuffle(ch).join(' ');if(s!==f.jp)perms.add(s)}
       return mkQ('orden',`<div class="label">¿Qué orden es el correcto?</div><div class="exq">${esc(f.es)}</div>`,f.jp,[...perms],`${esc(f.jp)} (${esc(f.r)})`,f.id)},
     oido(){if(!hasVoice())return null;const f=pick(fr.filter(ok));if(!f)return null;return mkQ('oido',`<div class="label">Escucha: ¿qué significa?</div><button class="play" id="xpl">🔊</button>`,f.es,shuffle(fr).map(x=>x.es),`${esc(f.jp)} = ${esc(f.es)}`,f.id,{say:f.jp})},
+    gram(){if(typeof GRAM==='undefined'||!GRAM.length)return null;const g=pick(GRAM.filter(x=>lv==='todo'||lv==='N4'||x.nivel===lv));return g?gQ(g,pick(g.ej)):null},
     frase(){const f=pick(fr.filter(ok));if(!f)return null;return mkQ('frase',`<div class="label">¿Qué significa?</div><div class="exq ${isJa()?'jp':''}" lang="${LANG.id}">${esc(f.jp)}</div>`,f.es,shuffle(fr).map(x=>x.es),`${esc(f.jp)} = ${esc(f.es)}`,f.id)}};
   return G}
 function exBuild(lv,n,soloVisto){const G=exGen(lv,soloVisto);
-  const plan=isJa()?['kread','kread','kread','kwrite','kwrite','vocab','vocab','vocabr','partic','partic','partic','orden','orden','oido','frase']:['vocab','vocab','vocabr','frase','frase','orden','oido'];
+  const plan=isJa()?['kread','kread','kread','kwrite','kwrite','vocab','vocab','vocabr','partic','partic','gram','gram','gram','orden','orden','oido','frase']:['vocab','vocab','vocabr','frase','frase','orden','oido'];
   const out=[],seen=new Set();let tries=0;while(out.length<n&&tries++<n*25){const t=plan[out.length%plan.length],q=(G[t]&&G[t]())||G.vocab();if(!q)continue;const key=q.tipo+q.item;if(seen.has(key))continue;seen.add(key);out.push(q)}
   return isJa()?out.sort((a,b)=>Object.keys(TIPOS).indexOf(a.tipo)-Object.keys(TIPOS).indexOf(b.tipo)):shuffle(out)}
 let EXM=null;const HOT={rapida:['Rápida',8],normal:['Normal',12],tranqui:['Tranquila',20]};
@@ -210,33 +211,33 @@ function exStart(modo,lv,vel){mInit();const hot=modo==='hot';let qs=exBuild(lv,h
   if(qs.length<5){toast('Todavía hay poco contenido para un examen');return}
   EXM={modo,lv,vel,qs,i:0,ans:[],t0:Date.now(),from:location.hash};location.hash='examen';if(location.hash==='#examen')examen()}
 function examen(){mInit();if(!EXM)return exMenu();document.body.classList.add('focus');clearInterval(EXM.tm);
-  if(EXM.i>=EXM.qs.length)return exEnd();const q=EXM.qs[EXM.i],hot=EXM.modo==='hot';
+  if(EXM.i>=EXM.qs.length)return exEnd();const q=EXM.qs[EXM.i],hot=EXM.modo==='hot',fb=hot||EXM.modo==='prac';
   $('#view').innerHTML=`<div class="qbar"><button id="qx" aria-label="Salir">✕</button><div class="bar"><i style="width:${EXM.i/EXM.qs.length*100}%"></i></div><span>${EXM.i+1}/${EXM.qs.length}</span></div>
     <div class="card">${hot?'<div class="tmr"><i id="tmr" style="width:100%"></i></div>':''}<div class="label" style="text-align:center">${esc(TIPOS[q.tipo]||'')}</div><div class="prompt">${q.enun}</div>
     <div class="opts ${q.opts.some(o=>o.length>8)?'one':''}">${q.opts.map((o,i)=>`<button class="opt ${q.opts.some(o=>o.length>5)?'long':''} ${/[぀-ヿ一-龯]/.test(o)?'jp':''}" data-i="${i}">${esc(o)}</button>`).join('')}</div><div id="after"></div></div>`;
   $('#qx').onclick=()=>{clearInterval(EXM.tm);const f=EXM.from;EXM=null;exVolver(f)};
   if(q.say){const p=()=>speak(q.say);$('#xpl').onclick=p;p()}
   const fin=(i,quemada)=>{clearInterval(EXM.tm);EXM.ans[EXM.i]=i;const good=i===q.ok;
-    if(!hot){EXM.i++;return examen()}
+    if(!fb){EXM.i++;return examen()}
     $$('.opt').forEach(b=>{b.disabled=true;const j=+b.dataset.i;b.classList.add(j===q.ok?'good':j===i?'bad':'dim')});
     if(!good&&!quemada&&ITEMS[q.item]){ST.fl[q.item]=1;save()}
     $('#after').innerHTML=`<div class="fb ${good?'ok':'ko'}"><p><b>${good?'¡Bien!':quemada?'🔥 ¡Se quemó!':'Era otra'}</b></p><p class="${isJa()?'jp':''}">${q.exp}</p></div><div class="btns"><button class="pri" id="nx">Siguiente</button></div>`;
     $('#nx').onclick=()=>{EXM.i++;examen()};$('#nx').focus({preventScroll:true})};
   $$('.opt').forEach(b=>b.onclick=()=>fin(+b.dataset.i,false));
   if(hot){const s=HOT[EXM.vel][1]*1000,t0=Date.now();EXM.tm=setInterval(()=>{const left=Math.max(0,1-(Date.now()-t0)/s);const e=$('#tmr');if(e)e.style.width=left*100+'%';if(left<=0)fin(-1,true)},100)}}
-function exEnd(){const hot=EXM.modo==='hot',n=EXM.qs.length,okN=EXM.qs.filter((q,i)=>EXM.ans[i]===q.ok).length,nota=Math.round(okN/n*100)/10;
-  if(hot){ST.hot[EXM.vel]=Math.max(ST.hot[EXM.vel]||0,okN)}
+function exEnd(){const prac=EXM.modo==='prac';if(prac&&EXM.capa){vInit();ST.hl[EXM.capa]=ST.hl[EXM.capa]||Date.now()}const hot=EXM.modo==='hot'||prac,n=EXM.qs.length,okN=EXM.qs.filter((q,i)=>EXM.ans[i]===q.ok).length,nota=Math.round(okN/n*100)/10;
+  if(prac){}else if(hot){ST.hot[EXM.vel]=Math.max(ST.hot[EXM.vel]||0,okN)}
   else{ST.ex.push({d:Date.now(),lv:EXM.lv,n,ok:okN,nota:Math.round(nota*10)/10,min:Math.round((Date.now()-EXM.t0)/60000)});EXM.qs.forEach((q,i)=>{if(EXM.ans[i]!==q.ok&&ITEMS[q.item])ST.fl[q.item]=1})}
   const t=today();ST.days[t]=(ST.days[t]||0)+n;ST.xp+=okN*10;save();
   const porTipo={};EXM.qs.forEach((q,i)=>{const p=porTipo[q.tipo]=porTipo[q.tipo]||[0,0];p[1]++;if(EXM.ans[i]===q.ok)p[0]++});
   const mal=EXM.qs.map((q,i)=>({q,a:EXM.ans[i]})).filter(x=>x.a!==x.q.ok);
-  $('#view').innerHTML=`<div class="card" style="text-align:center"><h2>${hot?'🔥 Patata caliente':'📝 Examen '+esc(EXM.lv==='todo'?'':EXM.lv)}</h2><p class="big">${okN}/${n}</p><p class="sub">${hot?'Récord: '+ST.hot[EXM.vel]+'/10':'Nota: '+nota.toFixed(1).replace('.',',')+' / 10 · '+(nota>=6?'¡Aprobado!':'Sigue practicando')}</p></div>
+  $('#view').innerHTML=`<div class="card" style="text-align:center"><h2>${prac?'💡 Práctica':hot?'🔥 Patata caliente':'📝 Examen '+esc(EXM.lv==='todo'?'':EXM.lv)}</h2><p class="big">${okN}/${n}</p><p class="sub">${prac?(okN===n?'¡Perfecto!':'Lo que falles vuelve en tus repasos'):hot?'Récord: '+ST.hot[EXM.vel]+'/10':'Nota: '+nota.toFixed(1).replace('.',',')+' / 10 · '+(nota>=6?'¡Aprobado!':'Sigue practicando')}</p></div>
     ${!hot?`<div class="card"><h3>Por partes</h3>${Object.entries(porTipo).map(([k,[a,b]])=>`<div class="prow"><span style="width:170px">${esc(TIPOS[k])}</span><span class="bar"><i style="width:${a/b*100}%"></i></span><b>${a}/${b}</b></div>`).join('')}</div>`:''}
     ${mal.length?`<div class="card list xres"><h3>Para repasar</h3><p class="sub">Han ido a tu taco «Repaso».</p>${mal.map(({q,a})=>`<div class="item"><span class="num" style="background:var(--ko2);color:var(--ko)">✗</span><span class="tx"><b class="${isJa()?'jp':''}">${q.exp}</b><small>${esc(TIPOS[q.tipo])}${a>=0?' · marcaste: '+esc(q.opts[a]):' · sin responder'}</small></span></div>`).join('')}</div>`:''}
     <div class="btns"><button id="xr">Otra vez</button><button class="pri" id="xh">Terminar</button></div>`;
   const m=EXM.modo,lv=EXM.lv,v=EXM.vel,f=EXM.from;EXM=null;document.body.classList.remove('focus');
   $('#xr').onclick=()=>{exStart(m,lv,v);if(EXM)EXM.from=f};$('#xh').onclick=()=>exVolver(f)}
-function exVolver(f){document.body.classList.remove('focus');if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
+function exVolver(f){document.body.classList.remove('focus');if(f&&/^#(hilo|gp|gramatica|valientes)/.test(f)){location.hash=f.slice(1);return}if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
 function exMenu(){mInit();document.body.classList.remove('focus');const lvs=isJa()?['N5','N4']:['todo'];
   const hist=ST.ex.slice(-8).reverse();
   $('#view').innerHTML=`<div class="card"><h2>📝 Examen</h2><p class="sub" style="margin:0">${isJa()?'Simulacro de 20 preguntas como en el JLPT: lectura y escritura de kanji, vocabulario, partículas, orden de la frase y comprensión. Se corrige al final; lo que falles va a tu taco «Repaso».':'Simulacro de 20 preguntas corregido al final; lo que falles va a tu taco «Repaso».'}</p>
@@ -282,4 +283,4 @@ function avisoUsuarios(){try{if(!USER||!USER.admin||!ROSTER)return '';const d=dr
 function bindAviso(){const b=$('#avU');if(b)b.onclick=()=>panel()}
 
 /* rutas nuevas que consulta route() de index.html */
-const MODV={camino,tacos,coche,examen,pal};
+const MODV={camino,tacos,coche,examen,pal,valientes:()=>valientes(),hilo:()=>hilo(),gp:()=>gp()};
