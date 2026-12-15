@@ -147,14 +147,15 @@ const lad=it=>LAD[it.kind];
 let VOICES=[];
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()}catch(e){VOICES=[]}}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-const voiceFor=l=>VOICES.find(v=>v.lang.replace('_','-').toLowerCase()===l.toLowerCase())||VOICES.find(v=>v.lang.toLowerCase().startsWith(l.slice(0,2).toLowerCase()));
+/* voz: la que elija la persona en Ajustes; si no, una de calidad (en Apple hay voces de juguete como Eddy o Grandma) */
+const VOZ_MALA=/^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
+const vocesDe=l=>VOICES.filter(v=>v.lang.replace('_','-').toLowerCase()===l.toLowerCase()||v.lang.toLowerCase().startsWith(l.slice(0,2).toLowerCase()));
+const voiceFor=l=>{const vs=vocesDe(l),el=G.get('voz-'+l);return vs.find(v=>v.name===el)||vs.find(v=>!VOZ_MALA.test(v.name)&&v.localService)||vs.find(v=>!VOZ_MALA.test(v.name))||vs[0]};
 /* iPhone a veces no avisa de que las voces han cargado: si la lista está vacía, se confía en la voz del sistema */
 const hasVoice=()=>{if(!('speechSynthesis' in window))return false;if(!VOICES.length)loadVoices();return !VOICES.length||!!voiceFor(LANG.voz)};
-/* iPhone: modo «reproducción» para que el botón de silencio no corte la voz, y nunca cancel+speak seguidos (iOS se queda mudo) */
-let SPK=0;
+/* iPhone: modo «reproducción» para que el botón de silencio no corte la voz */
 function speak(t,rate){if(!('speechSynthesis' in window))return toast('Este navegador no tiene voz');try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(!VOICES.length)loadVoices();
-  const n=++SPK,go=()=>{if(n!==SPK)return;try{const u=new SpeechSynthesisUtterance(t);u.lang=LANG.voz;const v=voiceFor(LANG.voz);if(v)u.voice=v;u.rate=rate||SET.rate;u.volume=1;speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}};
-  try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}catch(e){}}
+  try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=LANG.voz;const v=voiceFor(LANG.voz);if(v)u.voice=v;u.rate=rate||SET.rate;u.volume=1;speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
 /* ---------- textos ---------- */
@@ -418,13 +419,14 @@ function ajustes(){const v=hasVoice();const seg=(id,vals,cur)=>`<div class="seg"
     ${LANG.escritura?`<h3 style="margin-top:18px">Caracteres nuevos al día</h3>${seg('sNc',[[3,'3'],[5,'5'],[8,'8'],[10,'10']],nuevosDia())}`:''}
     <h3 style="margin-top:18px">Palabras nuevas al día</h3>${seg('sNp',[[3,'3'],[5,'5'],[8,'8'],[10,'10']],palDia())}
     ${isJa()?`<h3 style="margin-top:18px">Romaji</h3><p class="sub">Quítalo poco a poco: primero «al tocar», luego «nunca».</p>${seg('sRj',[['siempre','Siempre'],['toque','Al tocar'],['nunca','Nunca']],SET.rj)}`:''}
-    <h3 style="margin-top:18px">Voz</h3><p class="sub">${v?'Voz de '+esc(LANG.nombre.toLowerCase())+': '+esc(voiceFor(LANG.voz).name):'⚠️ Este dispositivo no tiene voz de '+esc(LANG.nombre.toLowerCase())+'. Los ejercicios de audio se cambian por otros. En iPhone: Ajustes › Accesibilidad › Contenido leído › Voces.'}</p>${seg('sRate',[[0.7,'Lenta'],[0.9,'Normal'],[1,'Rápida']],SET.rate)}<div class="btns"><button id="tv">🔊 Probar voz</button></div>
+    <h3 style="margin-top:18px">Voz</h3><p class="sub">${v?'Voz de '+esc(LANG.nombre.toLowerCase())+': '+esc((voiceFor(LANG.voz)||{name:'la del sistema'}).name):'⚠️ Este dispositivo no tiene voz de '+esc(LANG.nombre.toLowerCase())+'. Los ejercicios de audio se cambian por otros. En iPhone: Ajustes › Accesibilidad › Contenido leído › Voces.'}</p>${seg('sRate',[[0.7,'Lenta'],[0.9,'Normal'],[1,'Rápida']],SET.rate)}${vocesDe(LANG.voz).length>1?`<label class="label" for="sVoz" style="margin-top:10px;display:block">Voz</label><select id="sVoz" style="width:100%;min-height:44px;font-size:16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:inherit;padding:8px">${vocesDe(LANG.voz).map(x=>`<option ${(voiceFor(LANG.voz)||{}).name===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}<div class="btns"><button id="tv">🔊 Probar voz</button></div>
     <h3 style="margin-top:18px">Aspecto</h3>${seg('sTh',[['auto','Automático'],['light','Claro'],['dark','Oscuro']],SET.theme)}</div>
     ${USER?`<div class="card"><h3>Sesión</h3><p class="sub" style="margin:0 0 4px">Has entrado como <b>${esc(USER.admin?'administradora':USER.nombre)}</b>.</p><div class="btns">${USER.admin?'<button class="pri" id="uAdm">Gestionar usuarios</button>':''}<button id="uOut">Cerrar sesión</button></div></div>`:''}<div class="card"><h3>Tu progreso</h3><p class="sub">Se guarda en este navegador. Descarga una copia de vez en cuando y cárgala si cambias de móvil.</p><div class="btns"><button class="pri" id="exp">Descargar copia</button><button id="imp">Cargar copia</button><input type="file" id="fi" accept=".json" hidden></div><div class="btns"><button class="ghost" id="rst" style="color:var(--ko)">Borrar el progreso de ${esc(LANG.nombre.toLowerCase())}</button></div></div>`;
   if($('#uOut'))$('#uOut').onclick=salir;if($('#uAdm'))$('#uAdm').onclick=()=>panel();
   const on=(id,f)=>{const e=$('#'+id);if(e)e.querySelectorAll('button').forEach(b=>b.onclick=()=>{f(b.dataset.v);ajustes()})};
   on('sLang',v=>{if(v!==LANG.id){LANG=CFG.idiomas.find(l=>l.id===v);G.set('lang',v);loadLang().then(ajustes)}});
   on('sNc',v=>{ST.cfg.nc=+v;save()});on('sNp',v=>{ST.cfg.np=+v;save()});on('sRj',v=>{SET.rj=v;G.set('rj',v)});on('sRate',v=>{SET.rate=+v;G.set('rate',v);speak(LANG.id==='ja'?'こんにちは':'Buongiorno')});on('sTh',v=>{SET.theme=v;G.set('theme',v);applyTheme(v)});
+  if($('#sVoz'))$('#sVoz').onchange=e=>{G.set('voz-'+LANG.voz,e.target.value);speak(LANG.id==='ja'?'こんにちは':'Buongiorno')};
   $('#tv').onclick=()=>speak(LANG.id==='ja'?'こんにちは、よろしく おねがいします':'Buongiorno, piacere di conoscerti');
   $('#exp').onclick=()=>{const all={};for(const l of CFG.idiomas){try{all[l.id]=JSON.parse(localStorage.getItem(upre()+'progreso-'+l.id)||'null')}catch(e){}}const b=new Blob([JSON.stringify({app:'idiomas',fecha:new Date().toISOString(),progreso:all})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='idiomas-progreso-'+(USER?USER.nombre.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')+'-':'')+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Copia descargada')};
   $('#imp').onclick=()=>$('#fi').click();$('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.app!=='idiomas')throw 0;for(const k in d.progreso)if(d.progreso[k])localStorage.setItem(upre()+'progreso-'+k,JSON.stringify(d.progreso[k]));load();toast('Copia cargada');ajustes()}catch(err){toast('Ese archivo no es una copia válida')}};r.readAsText(f)};
