@@ -104,6 +104,7 @@ body.login .appbar,body.login .tabbar{display:none}
 <main><div class="wrap" id="view"><p class="sub">Cargando…</p></div></main>
 <nav class="tabbar"><div class="in" id="nav"></div></nav>
 <div class="toast" id="toast"></div>
+<script src="modos.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -147,8 +148,13 @@ let VOICES=[];
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()}catch(e){VOICES=[]}}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 const voiceFor=l=>VOICES.find(v=>v.lang.replace('_','-').toLowerCase()===l.toLowerCase())||VOICES.find(v=>v.lang.toLowerCase().startsWith(l.slice(0,2).toLowerCase()));
-const hasVoice=()=>'speechSynthesis' in window&&!!voiceFor(LANG.voz);
-function speak(t,rate){if(!('speechSynthesis' in window))return toast('Este navegador no tiene voz');try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=LANG.voz;const v=voiceFor(LANG.voz);if(v)u.voice=v;u.rate=rate||SET.rate;speechSynthesis.speak(u)}catch(e){}}
+/* iPhone a veces no avisa de que las voces han cargado: si la lista está vacía, se confía en la voz del sistema */
+const hasVoice=()=>{if(!('speechSynthesis' in window))return false;if(!VOICES.length)loadVoices();return !VOICES.length||!!voiceFor(LANG.voz)};
+/* iPhone: modo «reproducción» para que el botón de silencio no corte la voz, y nunca cancel+speak seguidos (iOS se queda mudo) */
+let SPK=0;
+function speak(t,rate){if(!('speechSynthesis' in window))return toast('Este navegador no tiene voz');try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(!VOICES.length)loadVoices();
+  const n=++SPK,go=()=>{if(n!==SPK)return;try{const u=new SpeechSynthesisUtterance(t);u.lang=LANG.voz;const v=voiceFor(LANG.voz);if(v)u.voice=v;u.rate=rate||SET.rate;u.volume=1;speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}};
+  try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}catch(e){}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
 /* ---------- textos ---------- */
@@ -246,10 +252,10 @@ function applyTheme(t){if(t==='auto')delete document.documentElement.dataset.the
 function route(){const h=(location.hash.slice(1)||'hoy'),[base,arg]=h.split('/');
   if(base!=='sesion'&&sess&&sess.q.length&&sess.n>0){if(!confirm('¿Salir de la sesión? Lo que has respondido ya está guardado.')){location.hash='sesion';return}}
   if(base!=='sesion')sess=null;
-  try{speechSynthesis.cancel()}catch(e){}
+  try{if(base!=='coche')speechSynthesis.cancel()}catch(e){}
   document.body.classList.toggle('focus',base==='sesion'||base==='leccion');
   $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.h===base||(base==='car'&&a.dataset.h==='escritura')||(base==='pildora'&&a.dataset.h==='gramatica')||(base==='leccion'&&a.dataset.h==='lecciones')));
-  const V={hoy,escritura,car:()=>ficha(decodeURIComponent(arg||'')),vocabulario,lecciones,leccion:()=>leccion(arg),gramatica,pildora:()=>pildora(arg),ajustes,sesion:()=>sess?showQ():(location.hash='hoy')}[base]||hoy;
+  const V={hoy,escritura,car:()=>ficha(decodeURIComponent(arg||'')),vocabulario,lecciones,leccion:()=>leccion(arg),gramatica,pildora:()=>pildora(arg),ajustes,sesion:()=>sess?showQ():(location.hash='hoy')}[base]||(typeof MODV!=='undefined'&&MODV[base])||hoy;
   V();bindRj();if(base!=='sesion')window.scrollTo(0,0)}
 
 /* ---------- cálculo de sesión ---------- */
@@ -293,7 +299,7 @@ const playBtn=(t,id='pl')=>`<button class="play" id="${id}" aria-label="Escuchar
 const EX={
   pres(it){const isC=it.kind==='kana'||it.kind==='kanji';
     if(isC){$('#ex').innerHTML=`<div class="prompt"><div class="glyph">${T(it.c)}</div><div style="font-size:22px;font-weight:700">${esc(it.kind==='kanji'?it.sig:it.r)}</div>${it.kind==='kanji'?`<div class="rj">${T(it.kana)} · ${esc(it.r)}<br>kun: ${T(it.kun)} · on: ${T(it.on)}</div>`:''}<div style="margin-top:8px">${playBtn()}</div></div>${mnBox(it)}${compHtml(it)}${it.kind==='kanji'&&(it.ej||[]).length?`<div class="ex"><button class="play" data-say="${esc(it.ej[0].jp)}">🔊</button><div><div style="font-size:18px;font-weight:600">${T(it.ej[0].jp)}</div>${rj(it.ej[0].r)}<div class="mut">${esc(it.ej[0].es)}</div></div></div>`:''}<p class="sub" style="text-align:center">Lee la historia y míralo unos segundos. Saldrá en 9 ejercicios distintos a lo largo de los próximos días.</p><div class="btns"><button class="pri" id="nx">Lo tengo</button></div>`}
-    else{$('#ex').innerHTML=`<div class="prompt">${it.kj?`<div class="glyph s">${T(it.kj)}</div><div>${T(it.kana,'glyph xs')}</div>`:`<div class="glyph s" style="font-size:44px">${T(it.w)}</div>`}${rj(it.r)}<div style="font-size:22px;font-weight:700;margin-top:6px">${esc(it.es)}</div><div style="margin-top:8px">${playBtn()}</div></div><div class="btns"><button class="pri" id="nx">Lo tengo</button></div>`}
+    else{$('#ex').innerHTML=`<div class="prompt">${it.kj?`<div class="glyph s">${T(it.kj)}</div><div>${T(it.kana,'glyph xs')}</div>`:`<div class="glyph s" style="font-size:44px">${T(it.w)}</div>`}${rj(it.r)}<div style="font-size:22px;font-weight:700;margin-top:6px">${esc(it.es)}</div><div style="margin-top:8px">${playBtn()}</div></div>${(()=>{const e=typeof ejemplosDe==='function'&&ejemplosDe(it)[0];return e?`<div class="ex"><button class="play" data-say="${esc(e.jp)}">🔊</button><div><div style="font-size:18px;font-weight:600">${T(e.jp)}</div>${rj(e.r)}<div class="mut">${esc(e.es)}</div></div></div>`:''})()}<div class="btns"><button class="pri" id="nx">Lo tengo</button></div>`}
     $('#pl').onclick=()=>speak(audioText(it));speak(audioText(it));$$('#ex [data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));$('#nx').onclick=()=>result(it,true,true)},
   c2a(it){const c=ans(it),cands=it.kind==='kanji'?pool('kanji').map(x=>x.sig):[...simOf(it).map(x=>ITEMS[x].r),...pool('kana').map(x=>x.r)];
     choice(`<div class="label">${it.kind==='kanji'?'¿Qué significa?':'¿Cómo se lee?'}</div><div class="glyph">${T(it.c)}</div>`,opts(c,cands).map(v=>({v,html:esc(v)})),c,it,{long:it.kind==='kanji'})},
@@ -336,14 +342,14 @@ function result(it,good,isPres){const t=today(),L=lad(it),p={...pr(it.id)};
   if(p.s===0){if(ST.nd.d!==t)ST.nd={d:t,c:0,p:0};if(it.kind==='pal')ST.nd.p++;else ST.nd.c++}
   if(good){if(p.s>=L.length)p.d=t+MAST[it.kind];else{p.s++;p.d=t+IV[it.kind][p.s]}if(!isPres)p.ok++}
   else{p.ko++;p.s=p.s>=L.length?L.length-3:Math.max(1,p.s-1);p.d=t}
-  ST.it[it.id]=p;ST.days[t]=(ST.days[t]||0)+1;ST.xp+=good?(isPres?2:10):1;save();
+  ST.it[it.id]=p;if(typeof modResult==='function')modResult(it,good,p);ST.days[t]=(ST.days[t]||0)+1;ST.xp+=good?(isPres?2:10):1;save();
   sess.q.shift();sess.n++;if(good&&!isPres)sess.ok++;
   const again=p.d<=t&&p.s<L.length;if(again){sess.fails[it.id]=(sess.fails[it.id]||0)+(good?0:1);if(sess.fails[it.id]<3){sess.q.splice(Math.min(isPres?1:3,sess.q.length),0,it.id);sess.total++}}
   if(isPres)return showQ();
   const isC=it.kind==='kana'||it.kind==='kanji';
   const fb=good?`<div class="fb ok"><p><b>¡Bien!</b> ${p.s>=L.length?'⭐ ¡Dominado!':`Escalón ${p.s}/${L.length}`}</p>${sess.extra||''}</div>`:
     `<div class="fb ko"><p><b>Era:</b> ${isC?`${T(it.c,'glyph xs')} = ${esc(ans(it))}`:it.kind==='pal'?`${T(it.kj||it.kana||it.w)} ${it.r?'('+esc(it.r)+')':''} = ${esc(it.es)}`:`${T(it.jp)} = ${esc(it.es)}`}</p>${isC?mnBox(it):''}${sess.extra||''}<p class="sub" style="margin:6px 0 0">Volverá a salir dentro de un momento.</p></div>`;
-  sess.extra='';const a=$('#after')||$('#ex');a.insertAdjacentHTML('beforeend',fb+`<div class="btns"><button class="pri" id="nx">Siguiente</button></div>`);
+  sess.extra='';const a=$('#after')||$('#ex');a.insertAdjacentHTML('beforeend',fb+(typeof starHtml==='function'?starHtml(it):'')+`<div class="btns"><button class="pri" id="nx">Siguiente</button></div>`);if(typeof bindStar==='function')bindStar(it);
   if(isC||it.kind==='pal')speak(audioText(it));
   $('#nx').onclick=showQ;$('#nx').focus({preventScroll:true});requestAnimationFrame(()=>{const b=$('#nx');if(b&&b.getBoundingClientRect().bottom>innerHeight)b.scrollIntoView({behavior:'smooth',block:'end'})})}
 function endSession(){const s=sess;sess=null;document.body.classList.remove('focus');
@@ -354,7 +360,7 @@ function stats(kind){const l=pool(kind),L=LAD[kind].length;return {n:l.length,m:
 function hoy(){const due=dueItems(),nw=newItems(),nextL=LESS.find(l=>!ST.les[l.id]),t=today();
   const row=(n,kind)=>{const s=stats(kind);return s.n?`<div class="prow"><span>${n}</span><span class="bar"><i style="width:${Math.round(s.sum*100)}%"></i></span><b>${s.m}/${s.n}</b></div>`:''};
   $('#view').innerHTML=`<div class="card"><h2>${LANG.bandera} ${esc(LANG.nombre)} · hoy</h2><p class="sub">${due.length} ${due.length===1?'repaso':'repasos'} · ${nw.length} ${nw.length===1?'nuevo':'nuevos'}</p>
-    <div class="btns"><button class="pri" id="go" ${due.length+nw.length?'':'disabled'}>${due.length+nw.length?'▶ Empezar sesión':'Todo al día 🎉'}</button></div></div>
+    <div class="btns"><button class="pri" id="go" ${due.length+nw.length?'':'disabled'}>${due.length+nw.length?'▶ Empezar sesión':'Todo al día 🎉'}</button></div></div>${typeof modHoy==='function'?modHoy():''}
     ${nextL?`<a class="card" href="#leccion/${nextL.id}" style="display:block;text-decoration:none;color:inherit"><div class="label">Siguiente lección · ${esc(nextL.nivel)}</div><h3 style="margin-top:4px">🎧 ${esc(nextL.titulo)}</h3><p class="sub" style="margin:0">Shadowing: ${nextL.frases.length} frases, de atrás hacia delante.</p></a>`:''}
     <div class="card"><h3>Tu avance</h3><p class="sub">Barra: escalones recorridos · número: dominados</p>${LANG.escritura?row('Kana','kana')+row('Kanji','kanji'):''}${row('Vocabulario','pal')}${row('Frases','frase')}</div>
     <div class="kpis"><div class="card kpi"><small>Racha</small><b>${streak()} 🔥</b><small>${Object.keys(ST.days).length} días estudiados</small></div><div class="card kpi"><small>Hoy</small><b>${ST.days[t]||0}</b><small>ejercicios</small></div></div>`;
@@ -369,13 +375,13 @@ function ficha(id){const it=ITEMS[id];if(!it)return escritura();const p=pr(id),L
     <label class="label" for="own">Tu propia historia</label><p class="sub" style="margin:2px 0 6px">La que te inventas tú se recuerda mejor. Saldrá en los ejercicios.</p><textarea id="own" placeholder="Escribe aquí tu mnemotecnia…">${esc(mnOf(it))}</textarea><div class="btns"><button id="svm">Guardar mi historia</button><button class="pri" id="prc">Practicar ahora</button></div></div>
     ${simOf(it).length?`<div class="card"><h3>No lo confundas con</h3><div class="grid">${simOf(it).map(c=>`<a class="cell lv${Math.min(pr(c).s,9)}" href="#car/${encodeURIComponent(c)}" style="text-decoration:none;color:inherit">${T(c)}</a>`).join('')}</div></div>`:''}
     ${(it.ej||[]).length?`<div class="card"><h3>Así se usa</h3>${it.ej.map(e=>`<div class="ex"><button class="play" data-say="${esc(e.jp)}">🔊</button><div><div style="font-size:19px;font-weight:600">${T(e.jp)}</div>${rj(e.r)}<div class="mut">${esc(e.es)}</div></div></div>`).join('')}</div>`:''}
-    ${ws.length?`<div class="card"><h3>Palabras con ${T(it.c)}</h3>${ws.slice(0,8).map(w=>`<div class="ex"><button class="play" data-say="${esc(w.kana)}">🔊</button><div>${T(w.kj||w.kana)} ${w.kj?`<span class="mut">${T(w.kana)}</span>`:''} <span class="mut">${esc(w.r)}</span><br>${esc(w.es)}</div></div>`).join('')}</div>`:''}`;
+    ${ws.length?`<div class="card"><h3>Palabras con ${T(it.c)}</h3>${ws.slice(0,8).map(w=>`<div class="ex"><button class="play" data-say="${esc(w.kana)}">🔊</button><a href="#pal/${encodeURIComponent(w.id)}" style="text-decoration:none;color:inherit;flex:1">${T(w.kj||w.kana)} ${w.kj?`<span class="mut">${T(w.kana)}</span>`:''} <span class="mut">${esc(w.r)}</span><br>${esc(w.es)} <span class="mut">›</span></a></div>`).join('')}</div>`:''}`;
   $('#pl').onclick=()=>speak(audioText(it));$$('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));
   $('#svm').onclick=()=>{const v=$('#own').value.trim();if(v)ST.mn[id]=v;else delete ST.mn[id];save();toast('Historia guardada')};
   $('#prc').onclick=()=>startSession([id])}
 function vocabulario(){const l=pool('pal'),L=LAD.pal.length;
   $('#view').innerHTML=`<div class="card"><h2>Vocabulario</h2><p class="sub">${l.filter(x=>pr(x.id).s>=1).length} de ${l.length} palabras empezadas · ${l.filter(x=>pr(x.id).s>=L).length} dominadas.${isJa()?' Las palabras aparecen en tus sesiones cuando ya sabes leer sus caracteres.':''}</p></div>
-    <div class="card list">${l.map(w=>{const s=pr(w.id).s;return `<div class="item"><button class="play" style="width:42px;height:42px;font-size:16px" data-say="${esc(w.kana||w.w)}">🔊</button><span class="tx">${T(w.kj||w.kana||w.w)}${w.kj?` <span class="mut">${T(w.kana)}</span>`:''}${w.r?` <span class="mut">${esc(w.r)}</span>`:''}<small>${esc(w.es)}</small></span><span class="mut" style="font-size:13px;font-weight:700">${s>=L?'⭐':s?s+'/'+L:''}</span></div>`}).join('')}</div>`;
+    <div class="card list">${l.map(w=>{const s=pr(w.id).s;return `<div class="item"><button class="play" style="width:42px;height:42px;font-size:16px" data-say="${esc(w.kana||w.w)}">🔊</button><a class="tx" href="#pal/${encodeURIComponent(w.id)}" style="text-decoration:none;color:inherit">${T(w.kj||w.kana||w.w)}${w.kj?` <span class="mut">${T(w.kana)}</span>`:''}${w.r?` <span class="mut">${esc(w.r)}</span>`:''}<small>${esc(w.es)} ›</small></a><span class="mut" style="font-size:13px;font-weight:700">${s>=L?'⭐':s?s+'/'+L:''}</span></div>`}).join('')}</div>`;
   $$('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say))}
 function lecciones(){$('#view').innerHTML=`<div class="card"><h2>Lecciones</h2><p class="sub">Primero escuchas y repites (shadowing), construyendo cada frase desde el final. Después, la gramática explica lo que ya has dicho.</p></div><div class="card list">${LESS.map((l,i)=>`<a class="item ${ST.les[l.id]?'done':''}" href="#leccion/${l.id}"><span class="num">${ST.les[l.id]?'✓':i+1}</span><span class="tx"><b>${esc(l.titulo)}</b><small>${esc(l.nivel)} · ${l.frases.length} frases${l.pild&&l.pild.length?' · '+l.pild.length+' píldoras':''}</small></span><span class="mut">›</span></a>`).join('')}</div>`}
 
