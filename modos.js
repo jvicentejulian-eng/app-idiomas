@@ -270,10 +270,8 @@ function pal(){mInit();const id=decodeURIComponent(location.hash.split('/').slic
     <div class="card"><h3>Así se usa</h3>${ej.length?ej.map(e=>`<div class="ex"><button class="play" data-say="${esc(e.jp)}">🔊</button><div><div style="font-size:19px;font-weight:600">${T(e.jp)}</div>${rj(e.r)}<div class="mut">${esc(e.es)}</div>${e.src?`<small class="mut">${esc(e.src)}</small>`:''}</div></div>`).join(''):'<p class="sub" style="margin:0">Todavía no hay frases con esta palabra.</p>'}</div>`;
   bindRj();bindStar(w);$('#pl').onclick=()=>speak(w.kana||w.w);$$('[data-say]').forEach(b=>b.onclick=()=>speak(b.dataset.say));$('#prc').onclick=()=>startSession([id])}
 
-/* ---------- iPhone: desbloquear el audio con el primer toque ---------- */
+/* ---------- iPhone: modo «reproducción» desde el primer toque (el botón de silencio no corta la voz) ---------- */
 (()=>{const un=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  try{const a=new Audio(silentWav());a.setAttribute('playsinline','');const pp=a.play();pp&&pp.catch(()=>{})}catch(e){}
-  try{if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
   document.removeEventListener('touchend',un,true);document.removeEventListener('click',un,true)};
   document.addEventListener('touchend',un,true);document.addEventListener('click',un,true)})();
 
