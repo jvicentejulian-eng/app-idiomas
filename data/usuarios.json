@@ -1,4 +1,7 @@
 {
-  "profesora": null,
+  "profesora": {
+    "salt": "h08yebcjp1gttmvcjp",
+    "hash": "08025e72968f7f6c54e9be5c94ea615e1512322fe21cca7a2bbd498c214af1f0"
+  },
   "alumnos": []
 }
