@@ -237,7 +237,7 @@ function exEnd(){const prac=EXM.modo==='prac';if(prac&&EXM.capa){vInit();ST.hl[E
     <div class="btns"><button id="xr">Otra vez</button><button class="pri" id="xh">Terminar</button></div>`;
   const m=EXM.modo,lv=EXM.lv,v=EXM.vel,f=EXM.from;EXM=null;document.body.classList.remove('focus');
   $('#xr').onclick=()=>{exStart(m,lv,v);if(EXM)EXM.from=f};$('#xh').onclick=()=>exVolver(f)}
-function exVolver(f){document.body.classList.remove('focus');if(f&&/^#(hilo|gp|gramatica|valientes|ns|verbos|vb|numeros|navidad)/.test(f)){location.hash=f.slice(1);return}if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
+function exVolver(f){document.body.classList.remove('focus');if(f&&/^#(hilo|gp|gramatica|valientes|ns|verbos|vb|numeros|navidad|a2|a2s)/.test(f)){location.hash=f.slice(1);return}if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
 function exMenu(){mInit();document.body.classList.remove('focus');const lvs=isJa()?['N5','N4']:['todo'];
   const hist=ST.ex.slice(-8).reverse();
   $('#view').innerHTML=`<div class="card"><h2>📝 Examen</h2><p class="sub" style="margin:0">${isJa()?'Simulacro de 20 preguntas como en el JLPT: lectura y escritura de kanji, vocabulario, partículas, orden de la frase y comprensión. Se corrige al final; lo que falles va a tu taco «Repaso».':'Simulacro de 20 preguntas corregido al final; lo que falles va a tu taco «Repaso».'}</p>
