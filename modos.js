@@ -50,7 +50,7 @@ const visto=it=>pr(it.id).s>=1;
 
 /* ---------- Hoy: accesos a los modos ---------- */
 function modHoy(){mInit();const n=Object.keys(ST.fl).filter(id=>ITEMS[id]).length;setTimeout(bindAviso,0);
-  return `${avisoUsuarios()}${typeof valCard==='function'?valCard():''}<div class="mgrid">
+  return `${avisoUsuarios()}${typeof valCard==='function'?valCard():''}${typeof navCard==='function'?navCard():''}<div class="mgrid">
   <a href="#camino"><span class="e">🗺️</span><b>Camino</b><small>Las lecciones paso a paso, con estrellas</small></a>
   <a href="#coche"><span class="e">🚗</span><b>Modo coche</b><small>Escuchar y repetir sin tocar el móvil</small></a>
   <a href="#tacos"><span class="e">🗂️</span><b>Tacos</b><small>${n?n+' en tu repaso':'Tus fallos y tus mazos'}</small></a>
@@ -237,7 +237,7 @@ function exEnd(){const prac=EXM.modo==='prac';if(prac&&EXM.capa){vInit();ST.hl[E
     <div class="btns"><button id="xr">Otra vez</button><button class="pri" id="xh">Terminar</button></div>`;
   const m=EXM.modo,lv=EXM.lv,v=EXM.vel,f=EXM.from;EXM=null;document.body.classList.remove('focus');
   $('#xr').onclick=()=>{exStart(m,lv,v);if(EXM)EXM.from=f};$('#xh').onclick=()=>exVolver(f)}
-function exVolver(f){document.body.classList.remove('focus');if(f&&/^#(hilo|gp|gramatica|valientes)/.test(f)){location.hash=f.slice(1);return}if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
+function exVolver(f){document.body.classList.remove('focus');if(f&&/^#(hilo|gp|gramatica|valientes|ns|verbos|vb|numeros|navidad)/.test(f)){location.hash=f.slice(1);return}if(f==='#camino')location.hash='camino';else if(location.hash==='#examen')exMenu();else location.hash='examen'}
 function exMenu(){mInit();document.body.classList.remove('focus');const lvs=isJa()?['N5','N4']:['todo'];
   const hist=ST.ex.slice(-8).reverse();
   $('#view').innerHTML=`<div class="card"><h2>📝 Examen</h2><p class="sub" style="margin:0">${isJa()?'Simulacro de 20 preguntas como en el JLPT: lectura y escritura de kanji, vocabulario, partículas, orden de la frase y comprensión. Se corrige al final; lo que falles va a tu taco «Repaso».':'Simulacro de 20 preguntas corregido al final; lo que falles va a tu taco «Repaso».'}</p>
